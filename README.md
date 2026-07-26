@@ -5,7 +5,7 @@
 # Mochi
 
 <p align="center">
-  <a href="https://discord.gg/59z89Ke4bt"><img src="https://img.shields.io/badge/Discord-Join%20the%20community-5865F2?logo=discord&logoColor=white" alt="Join the Mochi Discord"></a>
+  <a href="https://mochi.software/discord"><img src="https://img.shields.io/badge/Discord-Join%20the%20community-5865F2?logo=discord&logoColor=white" alt="Join the Mochi Discord"></a>
   <a href="https://mochi.software"><img src="https://img.shields.io/badge/Docs-mochi.software-EC4899" alt="Documentation"></a>
   <a href="https://cloud.mochi.software"><img src="https://img.shields.io/badge/Cloud-cloud.mochi.software-EC4899" alt="Mochi Cloud"></a>
 </p>
@@ -109,7 +109,7 @@ All SDKs: [mochi.software/sdks](https://mochi.software/sdks)
 ## Community
 
 Questions, bug reports, or feature ideas? Join the
-[Mochi Discord](https://discord.gg/59z89Ke4bt) — the fastest way to get help and
+[Mochi Discord](https://mochi.software/discord) — the fastest way to get help and
 talk to the people building Mochi. You can also
 [open an issue](https://github.com/mochi-analytics/mochi/issues).
 
