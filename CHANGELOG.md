@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.6.0](https://github.com/mochi-analytics/mochi/compare/mochi-v0.5.0...mochi-v0.6.0) (2026-08-23)
+
+
+### Features
+
+* add status page component and custom domain management ([e4e82a0](https://github.com/mochi-analytics/mochi/commit/e4e82a04a4060be8f432ea520fd8faf233038b8d))
+
+
+### Bug Fixes
+
+* **docs:** update Discord links in README to point to the correct URL ([98b1ac8](https://github.com/mochi-analytics/mochi/commit/98b1ac8dc08926edb75af99679d8ea6f4a81d756))
+* **docs:** update Discord links in README to point to the correct URL ([051c3cd](https://github.com/mochi-analytics/mochi/commit/051c3cdcfff649fdf60bc32d571abc1923193edb))
+
 ## [0.5.0](https://github.com/mochi-analytics/mochi/compare/mochi-v0.4.0...mochi-v0.5.0) (2026-07-15)
 
 
