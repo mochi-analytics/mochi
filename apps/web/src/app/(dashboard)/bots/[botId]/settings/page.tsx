@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { AlertsPanel } from "@/components/alerts-panel";
 import { ApiKeysPanel } from "@/components/api-keys-panel";
+import { CustomDomainPanel } from "@/components/custom-domain-panel";
 import { DeleteBotButton } from "@/components/delete-bot-button";
 import {
   RetentionForm,
@@ -11,7 +12,17 @@ import {
 } from "@/components/settings-panels";
 import { getAccessibleBot } from "@/lib/auth/access";
 import { getCurrentUser } from "@/lib/auth/session";
-import { retentionCapFor } from "@/lib/deployment";
+import {
+  customDomainSlots,
+  customDomainsEnabled,
+  listDomainsForBot,
+  toDomainView,
+} from "@/lib/custom-domains";
+import {
+  CLOUD_CUSTOM_DOMAIN_SLOTS,
+  customDomainQuotaFor,
+  retentionCapFor,
+} from "@/lib/deployment";
 import { db } from "@/lib/db";
 import { alertConfigs, apiKeys, botSettings } from "@/lib/db/schema";
 import { listTeamsForBot, listTeamsForUser } from "@/lib/teams";
@@ -32,6 +43,7 @@ export default async function BotSettingsPage({
   // Viewers have no settings to change; send them back to the dashboard.
   if (!bot.canWrite) redirect(`/bots/${bot.id}`);
 
+  const domainsEnabled = customDomainsEnabled();
   const [keys, [settings], [alertConfig], sharedTeams, myTeams] = await Promise.all([
     db
       .select({
@@ -58,6 +70,15 @@ export default async function BotSettingsPage({
     listTeamsForBot(bot.id),
     listTeamsForUser(user),
   ]);
+
+  const [domain] = domainsEnabled ? await listDomainsForBot(bot.id) : [];
+  const quota = customDomainQuotaFor(user.role);
+  const slots = domainsEnabled && !domain ? await customDomainSlots(user.id) : null;
+  const slotsAvailable =
+    quota === null ||
+    slots === null ||
+    slots.held ||
+    slots.used < CLOUD_CUSTOM_DOMAIN_SLOTS;
 
   return (
     <div className="space-y-8">
@@ -126,6 +147,23 @@ export default async function BotSettingsPage({
         </p>
         <SharePanel botId={bot.id} shareId={bot.shareId} />
       </section>
+
+      {domainsEnabled && (
+        <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-sm">
+          <h2 className="text-sm font-semibold">Custom domain</h2>
+          <p className="mt-1 mb-4 text-sm text-zinc-500 dark:text-zinc-400">
+            Serve the public dashboard from your own subdomain. Point it at the
+            target below and we handle the certificate; the page stays dark
+            unless public sharing is on.
+          </p>
+          <CustomDomainPanel
+            botId={bot.id}
+            domain={domain ? toDomainView(domain) : null}
+            sharingEnabled={bot.shareId !== null}
+            slotsAvailable={slotsAvailable}
+          />
+        </section>
+      )}
 
       <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-sm">
         <h2 className="text-sm font-semibold">Data retention</h2>

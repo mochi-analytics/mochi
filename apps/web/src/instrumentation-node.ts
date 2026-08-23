@@ -3,6 +3,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { runAlertSweep } from "@/lib/alerts";
 import { clickhouse } from "@/lib/clickhouse";
 import { runClickhouseMigrations } from "@/lib/ch-migrations";
+import { runCustomDomainSweep } from "@/lib/custom-domains";
 import { db } from "@/lib/db";
 import { runRetentionCleanup } from "@/lib/retention";
 
@@ -14,6 +15,8 @@ import { runRetentionCleanup } from "@/lib/retention";
  *   then daily.
  * - ALERTS=1: evaluate Discord-webhook alert rules (and weekly digests)
  *   every minute.
+ * - CUSTOM_DOMAINS=1: verify, provision, and re-check custom status-page
+ *   domains every five minutes (cloud only).
  */
 async function startup() {
   if (process.env.MIGRATE_ON_START === "1") {
@@ -47,6 +50,24 @@ async function startup() {
     };
     setTimeout(sweep, 30_000).unref?.();
     setInterval(sweep, 60_000).unref?.();
+  }
+
+  if (process.env.CUSTOM_DOMAINS === "1") {
+    // Certificates take a few minutes to issue, so this cadence is what decides
+    // how quickly a freshly pointed domain goes live. Chained, never overlapped.
+    let sweeping = false;
+    const sweep = async () => {
+      if (sweeping) return;
+      sweeping = true;
+      try {
+        await runCustomDomainSweep();
+      } catch (err) {
+        console.error("[mochi] custom domain sweep failed", err);
+      }
+      sweeping = false;
+    };
+    setTimeout(sweep, 45_000).unref?.();
+    setInterval(sweep, 5 * 60_000).unref?.();
   }
 }
 

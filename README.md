@@ -71,6 +71,72 @@ checkout, enables cloud mode, and publishes the app on port 3000 by default.
 Coolify generates and persists separate 64-character passwords for Postgres
 and ClickHouse through its `SERVICE_PASSWORD_64_*` magic variables.
 
+### Custom domains
+
+Cloud users can serve a bot's public status page from their own subdomain
+(`status.theirbot.com`). TLS for hostnames we don't own is delegated to
+Cloudflare for SaaS: Cloudflare terminates the certificate and forwards to the
+existing origin with the original `Host` header, and `middleware.ts` routes on
+that header.
+
+One-time infrastructure, on the Cloudflare zone for the apex domain:
+
+1. Enable **Custom Hostnames** and designate the fallback origin (a proxied
+   record pointing at the server the app already runs on).
+2. Add a wildcard record `*.status-pages.mochi.software` → fallback origin.
+   Each claim gets its own label under it, and that label is the ownership
+   proof.
+3. Mint an API token with **Zone → SSL and Certificates → Edit** on that zone;
+   that permission covers custom hostnames.
+
+The reverse proxy also has to accept hostnames it has no route for. Cloudflare
+opens the origin connection with both the `Host` header *and* the SNI set to the
+customer's hostname, so a proxy that routes by `Host` (Coolify's Traefik, for
+one) answers 404 before the app is reached. Give the app container a catch-all
+router at the lowest priority — the specific per-domain router still wins for
+the app's own hostnames:
+
+```yaml
+labels:
+  # Matches every host; priority 1 keeps it below the per-domain routers, which
+  # Coolify generates with longer (higher-priority) rules. `PathPrefix` rather
+  # than `HostRegexp` so the rule carries no `$` for Compose to interpolate.
+  - traefik.http.routers.mochi-catchall.rule=PathPrefix(`/`)
+  - traefik.http.routers.mochi-catchall.priority=1
+  - traefik.http.routers.mochi-catchall.entrypoints=https
+  - traefik.http.routers.mochi-catchall.tls=true
+  - traefik.http.routers.mochi-catchall.service=mochi-catchall
+  - traefik.http.services.mochi-catchall.loadbalancer.server.port=3000
+```
+
+Coolify keeps these: its compose parser reads each service's labels, normalizes
+them, and only ever *merges* its own generated labels on top — its routers are
+named after the resource UUID, so they never collide with `mochi-catchall`.
+
+Since no certificate on the origin can ever match a customer's hostname, the
+zone's origin encryption mode must be **Full**, not Full (strict) — the proxy's
+default certificate is what answers that SNI. Unknown hosts that reach the app
+this way get a 404 from the middleware, and the router can be narrowed further
+with a Traefik `IPAllowList` middleware limited to Cloudflare's ranges.
+
+Leave HSTS off for the zone — the certificates cover hostnames we don't own,
+and an HSTS header would outlive a customer's decision to stop pointing their
+domain at us.
+
+Then set on the app container:
+
+| Variable | Purpose |
+|---|---|
+| `CUSTOM_DOMAINS` | `1` = verify, provision, and re-check domains every 5 minutes |
+| `APP_DOMAINS` | comma-separated hostnames the app answers on, e.g. `cloud.mochi.software` — every other `Host` is treated as a customer domain |
+| `CUSTOM_DOMAIN_EDGE_DOMAIN` | the wildcard zone, e.g. `status-pages.mochi.software` |
+| `CLOUDFLARE_ZONE_ID` | zone the custom hostnames are created in |
+| `CLOUDFLARE_API_TOKEN` | token from step 3 |
+
+Without `CUSTOM_DOMAIN_EDGE_DOMAIN` the feature is off and the settings panel
+is hidden. Without the Cloudflare credentials claims still verify by DNS but
+stop at `verified`, waiting for a certificate — useful for staging.
+
 To render or run this stack outside Coolify, supply those two variables
 yourself:
 

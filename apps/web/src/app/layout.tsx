@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Mochi",
-  description: "Self-hosted analytics for Discord bots",
+  title: "Mochi Analytics for Discord Bots",
+  description: "Privacy-friendly command analytics, growth, uptime, and health monitoring for Discord bots — managed or self-hosted.",
 };
 
 /* Applies the saved (or system) theme before first paint to avoid a flash. */

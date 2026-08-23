@@ -23,6 +23,11 @@ services:
       MIGRATE_ON_START: "1"
       RETENTION_CLEANUP: "1"
       ALERTS: "1"
+      CUSTOM_DOMAINS: "1"
+      APP_DOMAINS: ${APP_DOMAINS}
+      CUSTOM_DOMAIN_EDGE_DOMAIN: ${CUSTOM_DOMAIN_EDGE_DOMAIN}
+      CLOUDFLARE_ZONE_ID: ${CLOUDFLARE_ZONE_ID}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN}
     ports:
       - "3000"
     healthcheck:
@@ -43,6 +48,23 @@ services:
       clickhouse:
         condition: service_healthy
     restart: unless-stopped
+    # Customer status-page domains arrive with their own Host header, which no
+    # generated router matches, so the proxy would 404 before the app sees them.
+    # This catch-all sits below the per-domain routers (whose rules are longer,
+    # and priority 1 is explicit anyway) and picks up whatever they don't.
+    #
+    # Deliberately no certresolver: the hostnames aren't ours, and asking
+    # Let's Encrypt for a certificate per arriving Host is how you burn the rate
+    # limit. Cloudflare terminates TLS for these; this leg only has to be
+    # encrypted, so Traefik's default certificate is enough (zone SSL mode
+    # "Full", not "Full (strict)").
+    labels:
+      - traefik.http.routers.mochi-catchall.rule=PathPrefix(`/`)
+      - traefik.http.routers.mochi-catchall.priority=1
+      - traefik.http.routers.mochi-catchall.entrypoints=https
+      - traefik.http.routers.mochi-catchall.tls=true
+      - traefik.http.routers.mochi-catchall.service=mochi-catchall
+      - traefik.http.services.mochi-catchall.loadbalancer.server.port=3000
 
   postgres:
     image: postgres:17-alpine

@@ -192,3 +192,40 @@ export const apiKeys = pgTable("api_keys", {
     .notNull()
     .defaultNow(),
 });
+
+/**
+ * Custom domains for public status pages (cloud only). Each claim gets its own
+ * random edge label: the customer CNAMEs their hostname to
+ * `<edgeLabel>.<CUSTOM_DOMAIN_EDGE_DOMAIN>`, so the DNS record itself proves
+ * ownership and two tenants can never race for the same hostname. The verify
+ * token is the fallback proof for registrars that flatten/proxy CNAMEs.
+ */
+export const botDomains = pgTable(
+  "bot_domains",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    botId: uuid("bot_id")
+      .notNull()
+      .references(() => bots.id, { onDelete: "cascade" }),
+    // normalized: lowercase, punycode, no trailing dot, no port
+    hostname: text("hostname").notNull().unique(),
+    edgeLabel: text("edge_label").notNull().unique(),
+    // backup proof: TXT _mochi-verify.<hostname> must contain this
+    verifyToken: text("verify_token").notNull(),
+    status: text("status", {
+      enum: ["pending", "verified", "active", "suspended"],
+    })
+      .notNull()
+      .default("pending"),
+    // provider bookkeeping (Cloudflare custom hostname id + reported ssl state)
+    providerRef: text("provider_ref"),
+    sslStatus: text("ssl_status"),
+    // last time DNS resolved to us; drives the suspension grace period
+    dnsVerifiedAt: timestamp("dns_verified_at", { withTimezone: true }),
+    lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index("bot_domains_bot_idx").on(t.botId)],
+);

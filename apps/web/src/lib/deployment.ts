@@ -30,6 +30,16 @@ export const CLOUD_TEAM_QUOTA = 1;
 /** Retention ceiling on the cloud free tier: half a year. */
 export const CLOUD_RETENTION_CAP_DAYS = 183;
 
+/** Custom status-page domains a cloud bot may claim. */
+export const CLOUD_CUSTOM_DOMAIN_QUOTA = 1;
+
+/**
+ * Launch capacity for custom domains, counted in distinct users. The provider
+ * gives us 100 custom hostnames for free; past that they bill per hostname, so
+ * the first hundred claimants get in and everyone else waits.
+ */
+export const CLOUD_CUSTOM_DOMAIN_SLOTS = 100;
+
 function entitlement(
   value: number,
   role: Role,
@@ -53,6 +63,20 @@ export function teamQuotaFor(
   cloud: boolean = isCloud(),
 ): number | null {
   return entitlement(CLOUD_TEAM_QUOTA, role, cloud);
+}
+
+/**
+ * Max custom domains per bot, or null for unlimited. Unlike the other
+ * entitlements this one is *off* when self-hosted: an operator already owns the
+ * instance's hostname and points DNS at it directly, so there is nothing for
+ * Mochi to verify or provision.
+ */
+export function customDomainQuotaFor(
+  role: Role,
+  cloud: boolean = isCloud(),
+): number | null {
+  if (!cloud) return 0;
+  return role === "admin" ? null : CLOUD_CUSTOM_DOMAIN_QUOTA;
 }
 
 /** Max retention days for bots this user owns, or null for uncapped. */
